@@ -6,6 +6,7 @@ from mitmproxy import addonmanager
 from gfl2logger.gfl2.data.attachments import AttachmentsData
 from gfl2logger.gfl2.data.base import BaseData
 from gfl2logger.gfl2.data.common_keys import CommonKeysData
+from gfl2logger.gfl2.data.flowers import FlowersData
 from gfl2logger.gfl2.data.formations import FormationsData
 from gfl2logger.gfl2.data.guild_members import GuildMembersData
 from gfl2logger.gfl2.data.weapons import WeaponsData
@@ -14,6 +15,7 @@ DATA_TYPES: dict[int, type[BaseData]] = {
     11021: WeaponsData,
     11061: AttachmentsData,
     11138: CommonKeysData,
+    11163: FlowersData,
     21917: GuildMembersData,
     23201: FormationsData,
 }
