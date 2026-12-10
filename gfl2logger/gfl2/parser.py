@@ -1,12 +1,10 @@
 import asyncio
-import json
 import logging
-import time
 from collections.abc import Generator
-from pathlib import Path
 from typing import Self
 
 from gfl2logger.gfl2.data import DATA_TYPES
+from gfl2logger.utils import asyncio_utils
 
 logger = logging.getLogger(__name__)
 
@@ -52,17 +50,8 @@ class GFL2Parser:
         self.active = True
         self._dump_seq = 0
 
-        # Store task references in a set to prevent Garbage Collection in Python 3.11+
-        self._background_tasks = set()
-
-        task1 = asyncio.create_task(self.parse_message())
-        task2 = asyncio.create_task(self.parse_payload())
-
-        self._background_tasks.add(task1)
-        self._background_tasks.add(task2)
-
-        task1.add_done_callback(self._background_tasks.discard)
-        task2.add_done_callback(self._background_tasks.discard)
+        asyncio_utils.create_task(self.parse_message())
+        asyncio_utils.create_task(self.parse_payload())
 
     def stop(self) -> None:
         self.active = False
@@ -128,18 +117,20 @@ class GFL2Parser:
                 total_len = 0
                 msg_id = -1
 
-    def _next_dump_prefix(self) -> str:
-        self._dump_seq += 1
-        timestamp = int(time.time() * 1000)
-        return f"{timestamp}_{self._dump_seq:06d}"
+    # Debug helper for the packet dump below. The dump also needs these imports:
+    # import json, import time, from pathlib import Path
+    # def _next_dump_prefix(self) -> str:
+    #     self._dump_seq += 1
+    #     timestamp = int(time.time() * 1000)
+    #     return f"{timestamp}_{self._dump_seq:06d}"
 
     async def parse_payload(self) -> None:
         prev_payload: Payload | None = None
         prev_data = None
 
-        # Ensure dumps directory exists
-        dump_dir = Path("dumps")
-        dump_dir.mkdir(exist_ok=True)
+        # Debug: ensure dumps directory exists
+        # dump_dir = Path("dumps")
+        # dump_dir.mkdir(exist_ok=True)
 
         while self.active:
             try:
@@ -151,33 +142,34 @@ class GFL2Parser:
                 f"PLD: msg_id={payload.msg_id}, eom={payload.end_of_msg}, type={payload.type}, len={payload.len}"
             )
 
-            # --- DUMP EVERY INTERCEPTED PACKET ---
-            try:
-                prefix = self._next_dump_prefix()
-                if payload.type in DATA_TYPES:
-                    # Packet matched a known Protobuf schema -> JSON
-                    data_obj = DATA_TYPES[payload.type](payload.data)
-                    raw_dicts = list(data_obj.to_raw_dicts())
-                    dump_file = (
-                        dump_dir
-                        / f"{prefix}_msg_{payload.msg_id}_type_{payload.type}.json"
-                    )
-                    with open(dump_file, "w", encoding="utf-8") as f:
-                        json.dump(raw_dicts, f, indent=2, ensure_ascii=False)
-                else:
-                    # Unknown/unmapped packet -> Raw hex output
-                    raw_file = (
-                        dump_dir
-                        / f"{prefix}_msg_{payload.msg_id}_type_{payload.type}_raw.txt"
-                    )
-                    with open(raw_file, "w", encoding="utf-8") as f:
-                        f.write(f"Msg ID: {payload.msg_id}\n")
-                        f.write(f"Type ID: {payload.type}\n")
-                        f.write(f"Length: {payload.len}\n")
-                        f.write(f"Hex Data: {payload.data.hex()}\n")
-            except Exception as dump_err:
-                logger.error(f"Failed dumping packet type={payload.type}: {dump_err}")
-            # -------------------------------------
+            # Debug only: uncomment to dump every intercepted packet to ./dumps
+            # # --- DUMP EVERY INTERCEPTED PACKET ---
+            # try:
+            #     prefix = self._next_dump_prefix()
+            #     if payload.type in DATA_TYPES:
+            #         # Packet matched a known Protobuf schema -> JSON
+            #         data_obj = DATA_TYPES[payload.type](payload.data)
+            #         raw_dicts = list(data_obj.to_raw_dicts())
+            #         dump_file = (
+            #             dump_dir
+            #             / f"{prefix}_msg_{payload.msg_id}_type_{payload.type}.json"
+            #         )
+            #         with open(dump_file, "w", encoding="utf-8") as f:
+            #             json.dump(raw_dicts, f, indent=2, ensure_ascii=False)
+            #     else:
+            #         # Unknown/unmapped packet -> Raw hex output
+            #         raw_file = (
+            #             dump_dir
+            #             / f"{prefix}_msg_{payload.msg_id}_type_{payload.type}_raw.txt"
+            #         )
+            #         with open(raw_file, "w", encoding="utf-8") as f:
+            #             f.write(f"Msg ID: {payload.msg_id}\n")
+            #             f.write(f"Type ID: {payload.type}\n")
+            #             f.write(f"Length: {payload.len}\n")
+            #             f.write(f"Hex Data: {payload.data.hex()}\n")
+            # except Exception as dump_err:
+            #     logger.error(f"Failed dumping packet type={payload.type}: {dump_err}")
+            # # -------------------------------------
 
             # prev_payload exists
             if prev_payload is not None and prev_data is not None:
